@@ -1,13 +1,13 @@
 {
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "categories": {
-        "correctness": "off",
-        "suspicious": "off",
-        "pedantic": "off",
-        "perf": "off",
-        "restriction": "off",
-        "style": "off",
-        "nursery": "off"
+        "correctness": "error",
+        "suspicious": "warn",
+        "pedantic": "warn",
+        "perf": "error",
+        "restriction": "warn",
+        "style": "warn",
+        "nursery": "warn"
     },
     "plugins": ["import"],
     "env": {
