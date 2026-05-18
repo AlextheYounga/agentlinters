@@ -120,6 +120,13 @@
         "import/first": "error",
         "import/no-duplicates": "error",
         "import/no-mutable-exports": "error",
-        "import/no-self-import": "error"
+        "import/no-self-import": "error",
+		"import/no-named-imports":"off",
+        "eslint/sort-keys": "off",
+        "eslint/no-continue": "off",
+        "eslint/curly": "off",
+        "no-async-await": "off",
+        "no-optional-chaining": "off",
+        "func-style": "off"
     }
 }
