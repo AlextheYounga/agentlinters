@@ -7,17 +7,17 @@ require "minitest/autorun"
 require "parser/current"
 require "pathname"
 
-PROJECT_ROOT = Dir.pwd.freeze
+PROJECT_ROOT = Pathname.new(__dir__).expand_path.parent.parent.freeze
 SRC_DIRS = %w[src app lib].freeze
 IGNORE_DIRS = %w[vendor node_modules dist build coverage].freeze
 
 def source_files
   SRC_DIRS.flat_map do |dir|
-    path = File.join(PROJECT_ROOT, dir)
+    path = PROJECT_ROOT.join(dir)
     next [] unless File.directory?(path)
 
-    Dir.glob(File.join(path, "**/*.rb")).select do |f|
-      rel = Pathname.new(f).relative_path_from(Pathname.new(PROJECT_ROOT)).to_s
+    Dir.glob(path.join("**/*.rb").to_s).select do |f|
+      rel = Pathname.new(f).relative_path_from(PROJECT_ROOT).to_s
       IGNORE_DIRS.none? { |ig| rel.include?(ig) }
     end
   end

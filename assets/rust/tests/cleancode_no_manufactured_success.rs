@@ -7,7 +7,7 @@
 //! Syntax-only: works on the AST without type inference.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use syn::{
     visit::{self, Visit},
@@ -17,84 +17,44 @@ use syn::{
 const IGNORE_DIRS: &[&str] = &["target", "vendor", "node_modules", ".git"];
 
 struct SuspiciousMatchVisitor {
-    violations: Vec<(String, usize, String)>,
+    violations: Vec<String>,
 }
 
 impl<'ast> Visit<'ast> for SuspiciousMatchVisitor {
     fn visit_expr_match(&mut self, node: &'ast ExprMatch) {
-        // Check each arm for: Err(_) | None => Ok(…) | Some(…)
-        let mut try_has_return = false;
-        let mut catch_constructs_success: Vec<usize> = Vec::new();
+        let has_success_arm = node.arms.iter().any(|arm| is_success_pattern(&arm.pat));
+        let produces_success =
+            node.arms.iter().any(|arm| is_failure_pattern(&arm.pat) && arm_constructs_success(arm.body.as_ref()));
 
-        for arm in &node.arms {
-            let arm_label = match &arm.pat {
-                syn::Pat::Wild(_) => Some("_"),
-                syn::Pat::Ident(pi) => {
-                    let n = pi.ident.to_string();
-                    if n == "Ok" || n == "Some" {
-                        try_has_return = true;
-                        None
-                    } else if n == "Err" || n == "None" {
-                        Some(&n)
-                    } else {
-                        None
-                    }
-                }
-                syn::Pat::TupleStruct(pts) => pts.path.get_ident().map(|i| {
-                    let s = i.to_string();
-                    if s == "Ok" || s == "Some" {
-                        try_has_return = true;
-                        ""
-                    } else if s == "Err" || s == "None" {
-                        &s
-                    } else {
-                        ""
-                    }
-                }),
-                _ => None,
-            };
-
-            let is_failure_arm = arm_label == Some("Err") || arm_label == Some("None") || arm_label == Some("_");
-
-            if !is_failure_arm {
-                continue;
-            }
-
-            // Check if the arm body constructs Ok(…) or Some(…)
-            let produces_success = match arm.body.as_ref() {
-                Expr::Call(ExprCall { func, .. }) => {
-                    if let Expr::Path(p) = func.as_ref() {
-                        p.path.get_ident().is_some_and(|i| {
-                            let n = i.to_string();
-                            n == "Ok" || n == "Some"
-                        })
-                    } else {
-                        false
-                    }
-                }
-                _ => false,
-            };
-
-            if produces_success {
-                catch_constructs_success.push(0);
-            }
-        }
-
-        if try_has_return && !catch_constructs_success.is_empty() {
-            for line in &catch_constructs_success {
-                self.violations.push((
-                    String::new(),
-                    *line,
-                    "error arm constructs `Ok(…)`/`Some(…)` — suspicious recovery".to_string(),
-                ));
-            }
+        if has_success_arm && produces_success {
+            self.violations.push("suspicious match arm constructs `Ok(…)`/`Some(…)` from error path".to_string());
         }
 
         visit::visit_expr_match(self, node);
     }
 }
 
-fn collect_source_files(path: &Path) -> Vec<String> {
+fn is_success_pattern(pat: &syn::Pat) -> bool {
+    matches!(pat, syn::Pat::Ident(pi) if matches!(pi.ident.to_string().as_str(), "Ok" | "Some"))
+        || matches!(pat, syn::Pat::TupleStruct(pts) if pts.path.get_ident().is_some_and(|i| matches!(i.to_string().as_str(), "Ok" | "Some")))
+}
+
+fn is_failure_pattern(pat: &syn::Pat) -> bool {
+    matches!(pat, syn::Pat::Ident(pi) if matches!(pi.ident.to_string().as_str(), "Err" | "None"))
+        || matches!(pat, syn::Pat::TupleStruct(pts) if pts.path.get_ident().is_some_and(|i| matches!(i.to_string().as_str(), "Err" | "None")))
+        || matches!(pat, syn::Pat::Wild(_))
+}
+
+fn arm_constructs_success(expr: &Expr) -> bool {
+    match expr {
+        Expr::Call(ExprCall { func, .. }) => {
+            matches!(func.as_ref(), Expr::Path(p) if p.path.get_ident().is_some_and(|i| matches!(i.to_string().as_str(), "Ok" | "Some")))
+        }
+        _ => false,
+    }
+}
+
+fn collect_source_files(path: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut stack = vec![path.to_path_buf()];
 
@@ -110,7 +70,7 @@ fn collect_source_files(path: &Path) -> Vec<String> {
                     stack.push(p);
                 }
             } else if p.extension().is_some_and(|e| e == "rs") {
-                files.push(p.to_string_lossy().to_string());
+                files.push(p);
             }
         }
     }
@@ -140,13 +100,9 @@ fn no_suspicious_fallback() {
         let mut visitor = SuspiciousMatchVisitor { violations: Vec::new() };
         visitor.visit_file(&syntax);
 
-        for (_, line, msg) in &visitor.violations {
-            let relative = Path::new(file).strip_prefix(project_root).unwrap_or(Path::new(file));
-            if *line > 0 {
-                all_violations.push(format!("  {relative}:{line} — {msg}"));
-            } else {
-                all_violations.push(format!("  {relative} — {msg}"));
-            }
+        for msg in &visitor.violations {
+            let relative = file.strip_prefix(project_root).unwrap_or(file);
+            all_violations.push(format!("  {relative} — {msg}"));
         }
     }
 

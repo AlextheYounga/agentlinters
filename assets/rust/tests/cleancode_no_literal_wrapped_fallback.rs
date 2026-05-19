@@ -7,7 +7,7 @@
 //! Works via syntax analysis only — no type inference required.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use syn::{
     visit::{self, Visit},
@@ -17,7 +17,7 @@ use syn::{
 const IGNORE_DIRS: &[&str] = &["target", "vendor", "node_modules", ".git"];
 
 struct FallbackVisitor {
-    violations: Vec<(String, usize, String)>,
+    violations: Vec<String>,
 }
 
 impl<'ast> Visit<'ast> for FallbackVisitor {
@@ -42,11 +42,7 @@ impl<'ast> Visit<'ast> for FallbackVisitor {
                 "unwrap_or" | "unwrap_or_else" | "or" | "or_else" | "map_or" | "map_or_else"
             )
         {
-            self.violations.push((
-                String::new(),
-                0,
-                format!("call to `.{method_name}()` on `Some(…)`/`Ok(…)` — fallback is dead code"),
-            ));
+            self.violations.push(format!("call to `.{method_name}()` on `Some(…)`/`Ok(…)` — fallback is dead code"));
         }
 
         visit::visit_expr_method_call(self, node);
@@ -85,11 +81,8 @@ impl<'ast> Visit<'ast> for FallbackVisitor {
             };
 
             if produces_success {
-                self.violations.push((
-                    String::new(),
-                    0,
-                    "match arm constructs `Ok(…)`/`Some(…)` from error path — suspicious recovery".to_string(),
-                ));
+                self.violations
+                    .push("match arm constructs `Ok(…)`/`Some(…)` from error path — suspicious recovery".to_string());
             }
         }
 
@@ -97,7 +90,7 @@ impl<'ast> Visit<'ast> for FallbackVisitor {
     }
 }
 
-fn collect_source_files(path: &Path) -> Vec<String> {
+fn collect_source_files(path: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut stack = vec![path.to_path_buf()];
 
@@ -113,7 +106,7 @@ fn collect_source_files(path: &Path) -> Vec<String> {
                     stack.push(p);
                 }
             } else if p.extension().is_some_and(|e| e == "rs") {
-                files.push(p.to_string_lossy().to_string());
+                files.push(p);
             }
         }
     }
@@ -143,13 +136,9 @@ fn no_literal_wrapped_fallback() {
         let mut visitor = FallbackVisitor { violations: Vec::new() };
         visitor.visit_file(&syntax);
 
-        for (_, line, msg) in &visitor.violations {
-            let relative = Path::new(file).strip_prefix(project_root).unwrap_or(Path::new(file));
-            if *line > 0 {
-                all_violations.push(format!("  {relative}:{line} — {msg}"));
-            } else {
-                all_violations.push(format!("  {relative} — {msg}"));
-            }
+        for msg in &visitor.violations {
+            let relative = file.strip_prefix(project_root).unwrap_or(file);
+            all_violations.push(format!("  {relative} — {msg}"));
         }
     }
 

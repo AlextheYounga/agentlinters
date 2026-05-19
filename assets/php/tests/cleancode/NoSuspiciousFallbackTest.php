@@ -18,10 +18,7 @@ final class NoSuspiciousFallbackTest extends TestCase
     /** @return list<array{string, string}> */
     public static function sourceFileProvider(): array
     {
-        $projectRoot = getcwd();
-        if ($projectRoot === false) {
-            throw new RuntimeException('Unable to determine project root.');
-        }
+        $projectRoot = dirname(__DIR__, 2);
 
         $srcDirs = ['src', 'app'];
         $files = [];
