@@ -88,7 +88,7 @@
         "import/no-duplicates": "error",
         "import/no-mutable-exports": "error",
         "import/no-self-import": "error",
-		"import/no-named-imports":"off",
+        "import/no-nodejs-modules": ["error", { "allow": ["node:test", "node:assert"] }],
         "eslint/sort-keys": "off",
         "eslint/no-continue": "off",
         "eslint/curly": "off",

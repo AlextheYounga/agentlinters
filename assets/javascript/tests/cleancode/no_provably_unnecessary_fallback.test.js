@@ -1,6 +1,11 @@
+import { collectSourceFiles, getRelativePath, readFile, tryParseSource, walkAST } from './_utils.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { collectSourceFiles, getRelativePath, parseSource, readFile, walkAST } from './_utils.js';
+
+const NO_VIOLATIONS = 0;
+const NO_FILES = 0;
+const ZERO = 0;
+const ZERO_BIGINT = 0n;
 
 function isDefinitelyNonNullish(node) {
   switch (node.type) {
@@ -8,7 +13,7 @@ function isDefinitelyNonNullish(node) {
     case 'NumericLiteral':
     case 'BooleanLiteral':
     case 'BigIntLiteral':
-      return node.value != null;
+      return true;
     case 'ArrayExpression':
     case 'ObjectExpression':
     case 'FunctionExpression':
@@ -25,13 +30,13 @@ function isDefinitelyNonNullish(node) {
 function isDefinitelyTruthy(node) {
   switch (node.type) {
     case 'StringLiteral':
-      return node.value.length > 0;
+      return node.value.length > ZERO;
     case 'NumericLiteral':
-      return node.value !== 0;
+      return node.value !== ZERO;
     case 'BooleanLiteral':
       return node.value;
     case 'BigIntLiteral':
-      return node.value !== 0n;
+      return node.value !== ZERO_BIGINT;
     case 'RegExpLiteral':
     case 'ArrayExpression':
     case 'ObjectExpression':
@@ -47,19 +52,15 @@ function isDefinitelyTruthy(node) {
 
 describe('no-provably-unnecessary-fallback', () => {
   const files = collectSourceFiles(['src', 'app', 'lib'], ['.js', '.mjs', '.cjs']);
-  if (files.length === 0) return;
+  if (files.length === NO_FILES) return;
 
   for (const file of files) {
     it(getRelativePath(file), () => {
       const code = readFile(file);
-      if (!code.trim()) return;
+      if (code.trim().length === NO_FILES) return;
 
-      let ast;
-      try {
-        ast = parseSource(code, ['jsx']);
-      } catch {
-        return;
-      }
+      const ast = tryParseSource(code, ['jsx']);
+      if (ast === null) return;
 
       const violations = [];
       walkAST(ast, (node) => {
@@ -73,7 +74,11 @@ describe('no-provably-unnecessary-fallback', () => {
         }
       });
 
-      assert.strictEqual(violations.length, 0, `Found unnecessary fallback(s):\n${violations.join('\n')}`);
+      assert.strictEqual(
+        violations.length,
+        NO_VIOLATIONS,
+        `Found unnecessary fallback(s):\n${violations.join('\n')}`,
+      );
     });
   }
 });

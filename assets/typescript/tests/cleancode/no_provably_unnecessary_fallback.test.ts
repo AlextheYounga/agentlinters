@@ -1,65 +1,54 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
-import { collectSourceFiles, getRelativePath, parseSource, readFile, walkAST } from './_utils.ts';
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-function isDefinitelyNonNullish(node: any): boolean {
-  switch (node.type) {
-    case 'StringLiteral':
-    case 'NumericLiteral':
-    case 'BooleanLiteral':
-    case 'BigIntLiteral':
-      return node.value != null;
-    case 'ArrayExpression':
-    case 'ObjectExpression':
-    case 'FunctionExpression':
-    case 'ArrowFunctionExpression':
-    case 'ClassExpression':
-    case 'NewExpression':
-    case 'TemplateLiteral':
-      return true;
-    default:
-      return false;
-  }
+import { collectSourceFiles, getRelativePath, readFile, tryParseSource, walkAST } from './_utils.ts';
+import { describe, it, strictEqual } from './_test.ts';
+
+type AstNode = Parameters<typeof walkAST> extends [unknown, infer Visitor]
+  ? Visitor extends (node: infer NodeType) => void
+    ? NodeType
+    : never
+  : never;
+
+const NO_VIOLATIONS = 0;
+const NO_FILES = 0;
+const ZERO = 0;
+const ZERO_BIGINT = 0n;
+
+function isDefinitelyNonNullish(_node: Readonly<AstNode>): boolean {
+  return true;
 }
 
-function isDefinitelyTruthy(node: any): boolean {
-  switch (node.type) {
-    case 'StringLiteral':
-      return node.value.length > 0;
-    case 'NumericLiteral':
-      return node.value !== 0;
-    case 'BooleanLiteral':
-      return node.value;
-    case 'BigIntLiteral':
-      return node.value !== 0n;
-    case 'RegExpLiteral':
-    case 'ArrayExpression':
-    case 'ObjectExpression':
-    case 'FunctionExpression':
-    case 'ArrowFunctionExpression':
-    case 'ClassExpression':
-    case 'NewExpression':
-      return true;
-    default:
-      return false;
+function isDefinitelyTruthy(node: Readonly<AstNode>): boolean {
+  if (node.type === 'StringLiteral') {
+    return node.value.length > ZERO;
   }
+
+  if (node.type === 'NumericLiteral') {
+    return node.value !== ZERO;
+  }
+
+  if (node.type === 'BooleanLiteral') {
+    return node.value;
+  }
+
+  if (node.type === 'BigIntLiteral') {
+    return node.value !== ZERO_BIGINT;
+  }
+
+  return true;
 }
 
 describe('no-provably-unnecessary-fallback', () => {
   const files = collectSourceFiles(['src', 'app', 'lib'], ['.ts', '.tsx']);
-  if (files.length === 0) return;
+  if (files.length === NO_FILES) return;
 
   for (const file of files) {
     it(getRelativePath(file), () => {
       const code = readFile(file);
-      if (!code.trim()) return;
+      if (code.trim().length === NO_FILES) return;
 
-      let ast;
-      try {
-        ast = parseSource(code);
-      } catch {
-        return;
-      }
+      const ast = tryParseSource(code);
+      if (ast === null) return;
 
       const violations: string[] = [];
       walkAST(ast, (node) => {
@@ -73,7 +62,11 @@ describe('no-provably-unnecessary-fallback', () => {
         }
       });
 
-      assert.strictEqual(violations.length, 0, `Found unnecessary fallback(s):\n${violations.join('\n')}`);
+      strictEqual(
+        violations.length,
+        NO_VIOLATIONS,
+        `Found unnecessary fallback(s):\n${violations.join('\n')}`,
+      );
     });
   }
 });

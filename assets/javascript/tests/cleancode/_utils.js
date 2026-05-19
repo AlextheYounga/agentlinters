@@ -33,6 +33,14 @@ export function parseSource(code, parserPlugins) {
   return parse(code, { sourceType: 'unambiguous', plugins: parserPlugins });
 }
 
+export function tryParseSource(code, parserPlugins) {
+  try {
+    return parseSource(code, parserPlugins);
+  } catch {
+    return null;
+  }
+}
+
 export function readFile(filePath) {
   return readFileSync(filePath, 'utf-8');
 }

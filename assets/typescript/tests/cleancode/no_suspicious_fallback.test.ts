@@ -1,12 +1,26 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
-import { collectSourceFiles, getRelativePath, parseSource, readFile, walkAST } from './_utils.ts';
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-function isFunctionNode(node: any): boolean {
+import { collectSourceFiles, getRelativePath, readFile, tryParseSource, walkAST } from './_utils.ts';
+import { describe, it, strictEqual } from './_test.ts';
+
+type AstNode = Parameters<typeof walkAST> extends [unknown, infer Visitor]
+  ? Visitor extends (node: infer NodeType) => void
+    ? NodeType
+    : never
+  : never;
+
+type FunctionNode = Readonly<Extract<AstNode, { type: 'FunctionExpression' | 'ArrowFunctionExpression' }>>;
+type CallExpressionNode = Readonly<Extract<AstNode, { type: 'CallExpression' }>>;
+type BlockStatementNode = Readonly<Extract<AstNode, { type: 'BlockStatement' }>>;
+type ReturnStatementNode = Readonly<Extract<AstNode, { type: 'ReturnStatement' }>>;
+const NO_VIOLATIONS = 0;
+const NO_FILES = 0;
+
+function isFunctionNode(node: Readonly<AstNode>): node is FunctionNode {
   return node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression';
 }
 
-function isPromiseRejectCall(node: any): boolean {
+function isPromiseRejectCall(node: Readonly<AstNode>): node is CallExpressionNode {
   return node.type === 'CallExpression'
     && node.callee.type === 'MemberExpression'
     && !node.callee.computed
@@ -16,58 +30,77 @@ function isPromiseRejectCall(node: any): boolean {
     && node.callee.property.name === 'reject';
 }
 
-function isThrowLike(node: any): boolean {
+function isThrowLike(node: Readonly<AstNode>): boolean {
   return node.type === 'ThrowStatement'
     || isPromiseRejectCall(node)
     || (node.type === 'AwaitExpression' && isPromiseRejectCall(node.argument));
 }
 
-function findSuccessReturns(body: any): any[] {
-  const returns: any[] = [];
-  let hasThrow = false;
+function isCatchCall(node: Readonly<AstNode>): node is CallExpressionNode {
+  return node.type === 'CallExpression'
+    && node.callee.type === 'MemberExpression'
+    && !node.callee.computed
+    && node.callee.property.type === 'Identifier'
+    && node.callee.property.name === 'catch';
+}
+
+function getCatchCallback(node: CallExpressionNode): AstNode | null {
+  if (node.arguments.length === NO_FILES) {
+    return null;
+  }
+
+  const [callback] = node.arguments;
+  if (!isFunctionNode(callback)) {
+    return null;
+  }
+
+  return callback;
+}
+
+function findSuccessReturns(body: Readonly<BlockStatementNode>): ReturnStatementNode[] {
+  const returns: ReturnStatementNode[] = [];
 
   walkAST(body, (node) => {
     if (node === body || isFunctionNode(node)) return;
     if (node.type === 'ThrowStatement') {
-      hasThrow = true;
+      return;
     }
     if (node.type === 'ReturnStatement' && node.argument && !isThrowLike(node.argument)) {
       returns.push(node);
     }
   });
 
-  return hasThrow ? [] : returns;
+  return returns;
 }
 
-function findCatchSuccessReturns(node: any): any[] {
-  if (node.type !== 'CallExpression') return [];
-  if (node.callee.type !== 'MemberExpression' || node.callee.computed) return [];
-  if (node.callee.property.type !== 'Identifier' || node.callee.property.name !== 'catch') return [];
-  if (!node.arguments[0] || !isFunctionNode(node.arguments[0])) return [];
+function findCatchSuccessReturns(node: Readonly<AstNode>): AstNode[] {
+  if (!isCatchCall(node)) return [];
 
-  const callback = node.arguments[0];
+  const callback = getCatchCallback(node);
+  if (callback === null) return [];
+
   if (callback.body.type === 'BlockStatement') {
     return findSuccessReturns(callback.body);
   }
 
-  return isThrowLike(callback.body) ? [] : [callback.body];
+  if (isThrowLike(callback.body)) {
+    return [];
+  }
+
+  return [callback.body];
 }
 
 describe('no-suspicious-fallback', () => {
   const files = collectSourceFiles(['src', 'app', 'lib'], ['.ts', '.tsx']);
-  if (files.length === 0) return;
+  if (files.length === NO_FILES) return;
 
   for (const file of files) {
     it(getRelativePath(file), () => {
       const code = readFile(file);
-      if (!code.trim()) return;
+      if (code.trim().length === NO_FILES) return;
 
-      let ast;
-      try {
-        ast = parseSource(code);
-      } catch {
-        return;
-      }
+      const ast = tryParseSource(code);
+      if (ast === null) return;
 
       const violations: string[] = [];
       walkAST(ast, (node) => {
@@ -78,12 +111,16 @@ describe('no-suspicious-fallback', () => {
         }
 
         for (const match of findCatchSuccessReturns(node)) {
-          const line = match.loc?.start?.line ?? '?';
+          const { line } = match.loc.start;
           violations.push(`  L${line}: .catch() callback returns success without rethrow`);
         }
       });
 
-      assert.strictEqual(violations.length, 0, `Found suspicious fallback(s):\n${violations.join('\n')}`);
+      strictEqual(
+        violations.length,
+        NO_VIOLATIONS,
+        `Found suspicious fallback(s):\n${violations.join('\n')}`,
+      );
     });
   }
 });
