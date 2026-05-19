@@ -20,32 +20,38 @@ def _find_source_files() -> list[Path]:
         src = PROJECT_ROOT / d
         if not src.is_dir():
             continue
-        for path in src.rglob("*.py"):
-            if not any(part in IGNORE_DIRS for part in path.relative_to(PROJECT_ROOT).parts):
-                files.append(path)
+        files.extend(
+            path
+            for path in src.rglob("*.py")
+            if not any(part in IGNORE_DIRS for part in path.relative_to(PROJECT_ROOT).parts)
+        )
     return files
 
 
-def _is_definitely_truthy(node: ast.expr) -> bool:
+def _has_items(node: ast.expr) -> bool:
     match node:
-        case ast.Constant(value=str() as s):
-            return len(s) > 0
-        case ast.Constant(value=int() as n):
-            return n != 0
-        case ast.Constant(value=float() as n):
-            return n != 0.0
-        case ast.Constant(value=bool() as b):
-            return b
-        case ast.List(elts=elts):
-            return len(elts) > 0
-        case ast.Tuple(elts=elts):
-            return len(elts) > 0
-        case ast.Set(elts=elts):
+        case ast.List(elts=elts) | ast.Tuple(elts=elts) | ast.Set(elts=elts):
             return len(elts) > 0
         case ast.Dict(keys=keys):
             return len(keys) > 0
         case _:
             return False
+
+
+def _is_definitely_truthy(node: ast.expr) -> bool:
+    result = False
+    match node:
+        case ast.Constant(value=bool() as value):
+            result = value
+        case ast.Constant(value=str() as value):
+            result = len(value) > 0
+        case ast.Constant(value=int() as value):
+            result = value != 0
+        case ast.Constant(value=float() as value):
+            result = value != 0.0
+        case _:
+            result = _has_items(node)
+    return result
 
 
 _SOURCE_FILES = _find_source_files()

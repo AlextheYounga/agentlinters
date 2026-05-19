@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-use PHPUnit\Framework\TestCase;
+use PhpParser\Node;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\BinaryOp\Coalesce;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitorAbstract;
 use PhpParser\ParserFactory;
-use PhpParser\Node;
-use PhpParser\Node\Expr\BinaryOp\Coalesce;
-use PhpParser\Node\Expr;
-use PhpParser\NodeTraverserInterface;
+use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../vendor/autoload.php';
 
@@ -19,6 +18,10 @@ final class NoProvablyUnnecessaryFallbackTest extends TestCase
     public static function sourceFileProvider(): array
     {
         $projectRoot = getcwd();
+        if ($projectRoot === false) {
+            throw new RuntimeException('Unable to determine project root.');
+        }
+
         $srcDirs = ['src', 'app'];
         $files = [];
         foreach ($srcDirs as $dir) {
@@ -30,9 +33,17 @@ final class NoProvablyUnnecessaryFallbackTest extends TestCase
                 new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS)
             );
             foreach ($iterator as $file) {
-                assert($file instanceof SplFileInfo);
+                if (!$file instanceof SplFileInfo) {
+                    continue;
+                }
+
                 if ($file->getExtension() === 'php') {
-                    $files[] = [$file->getRealPath(), $file->getPathname()];
+                    $realPath = $file->getRealPath();
+                    if ($realPath === false) {
+                        continue;
+                    }
+
+                    $files[] = [$realPath, $file->getPathname()];
                 }
             }
         }
@@ -55,10 +66,16 @@ final class NoProvablyUnnecessaryFallbackTest extends TestCase
     public function testNoProvablyUnnecessaryFallback(string $realPath, string $label): void
     {
         $code = file_get_contents($realPath);
+        if ($code === false) {
+            $this->markTestSkipped("Cannot read $label");
+            return;
+        }
+
         $parser = (new ParserFactory)->createForHostFeatures();
         $stmts = $parser->parse($code);
         if ($stmts === null) {
             $this->markTestSkipped("Cannot parse $label");
+            return;
         }
 
         $violations = [];

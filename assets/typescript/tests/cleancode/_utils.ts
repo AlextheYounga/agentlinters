@@ -1,4 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+/* oxlint-disable import/no-unassigned-import, import/no-named-export, typescript/prefer-readonly-parameter-types, typescript/no-unsafe-type-assertion */
+
+import './node.d.ts';
+
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from '@babel/parser';
 
@@ -137,7 +141,7 @@ interface IdentifierNode extends AstNodeBase {
   readonly name: string;
 }
 
-export type AstNode =
+type AstNode =
   | FileNode
   | ProgramNode
   | BlockStatementNode
@@ -163,15 +167,7 @@ export type AstNode =
   | TemplateLiteralNode
   | IdentifierNode;
 
-export function collectSourceFiles(srcDirs: string[], extensions: string[]): string[] {
-  const files: string[] = [];
-  for (const srcDir of srcDirs) {
-    walkFiles(join(process.cwd(), srcDir), files, extensions);
-  }
-  return files;
-}
-
-function walkFiles(dir: string, files: string[], extensions: string[]): void {
+function walkFiles(dir: string, files: string[], extensions: readonly string[]): void {
   if (!existsSync(dir)) return;
   for (const entry of readdirSync(dir)) {
     const fullPath = join(dir, entry);
@@ -188,11 +184,19 @@ function walkFiles(dir: string, files: string[], extensions: string[]): void {
   }
 }
 
-export function parseSource(code: string, parserPlugins: string[] = ['jsx', 'typescript']): AstNode {
+function collectSourceFiles(srcDirs: readonly string[], extensions: readonly string[]): string[] {
+  const files: string[] = [];
+  for (const srcDir of srcDirs) {
+    walkFiles(join(process.cwd(), srcDir), files, extensions);
+  }
+  return files;
+}
+
+function parseSource(code: string, parserPlugins: readonly string[] = ['jsx', 'typescript']): AstNode {
   return parse(code, { sourceType: 'unambiguous', plugins: parserPlugins }) as AstNode;
 }
 
-export function tryParseSource(code: string, parserPlugins: string[] = ['jsx', 'typescript']): AstNode | null {
+function tryParseSource(code: string, parserPlugins: readonly string[] = ['jsx', 'typescript']): AstNode | null {
   try {
     return parseSource(code, parserPlugins);
   } catch {
@@ -200,31 +204,40 @@ export function tryParseSource(code: string, parserPlugins: string[] = ['jsx', '
   }
 }
 
-export function readFile(filePath: string): string {
+function readFile(filePath: string): string {
   return readFileSync(filePath, 'utf-8');
 }
 
-export function getRelativePath(filePath: string): string {
+function getRelativePath(filePath: string): string {
   return relative(process.cwd(), filePath);
 }
 
 function isAstNode(value: unknown): value is AstNodeBase {
   return Boolean(value)
     && typeof value === 'object'
+    && 'type' in value
     && typeof (value as { type?: unknown }).type === 'string';
 }
 
-export function walkAST(node: unknown, visitor: (node: Readonly<AstNode>) => void): void {
+function walkArrayChildren(
+  children: readonly unknown[],
+  visitor: (node: Readonly<AstNode>) => void,
+  walkNode: (node: unknown, visitor: (node: Readonly<AstNode>) => void) => void,
+): void {
+  for (const item of children) {
+    if (isAstNode(item)) {
+      walkNode(item, visitor);
+    }
+  }
+}
+
+function walkAST(node: unknown, visitor: (node: Readonly<AstNode>) => void): void {
   if (!isAstNode(node)) return;
   visitor(node as Readonly<AstNode>);
   for (const key of Object.keys(node)) {
     const child = node[key];
     if (Array.isArray(child)) {
-      for (const item of child) {
-        if (isAstNode(item)) {
-          walkAST(item, visitor);
-        }
-      }
+      walkArrayChildren(child, visitor, walkAST);
       continue;
     }
     if (isAstNode(child)) {
@@ -232,3 +245,12 @@ export function walkAST(node: unknown, visitor: (node: Readonly<AstNode>) => voi
     }
   }
 }
+
+export {
+  collectSourceFiles,
+  getRelativePath,
+  parseSource,
+  readFile,
+  tryParseSource,
+  walkAST,
+};

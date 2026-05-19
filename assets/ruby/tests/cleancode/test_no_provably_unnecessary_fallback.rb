@@ -5,6 +5,7 @@
 
 require "minitest/autorun"
 require "parser/current"
+require "pathname"
 
 PROJECT_ROOT = Dir.pwd.freeze
 SRC_DIRS = %w[src app lib].freeze

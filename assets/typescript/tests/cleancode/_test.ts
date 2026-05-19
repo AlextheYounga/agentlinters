@@ -1,7 +1,12 @@
+/* oxlint-disable import/no-unassigned-import, import/no-named-export */
+
+import './node.d.ts';
+
 import { describe as nodeDescribe, it as nodeIt } from 'node:test';
 import assert from 'node:assert';
 
-export const describe: (name: string, fn: () => void) => void = nodeDescribe;
-export const it: (name: string, fn: () => void) => void = nodeIt;
-export const strictEqual: (actual: unknown, expected: unknown, message?: string) => void =
-  assert.strictEqual.bind(assert);
+const describe = nodeDescribe;
+const it = nodeIt;
+const strictEqual = assert.strictEqual.bind(assert);
+
+export { describe, it, strictEqual };

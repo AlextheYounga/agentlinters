@@ -21,9 +21,11 @@ def _find_source_files() -> list[Path]:
         src = PROJECT_ROOT / d
         if not src.is_dir():
             continue
-        for path in src.rglob("*.py"):
-            if not any(part in IGNORE_DIRS for part in path.relative_to(PROJECT_ROOT).parts):
-                files.append(path)
+        files.extend(
+            path
+            for path in src.rglob("*.py")
+            if not any(part in IGNORE_DIRS for part in path.relative_to(PROJECT_ROOT).parts)
+        )
     return files
 
 
@@ -88,7 +90,9 @@ def test_no_suspicious_fallback(filepath: Path) -> None:
         for handler in node.handlers:
             if _has_raise(list(handler.body)):
                 continue
-            for ret_node in _find_returns(list(handler.body)):
-                violations.append(f"  L{ret_node.lineno}: except handler returns success without re-raise")
+            violations.extend(
+                f"  L{return_node.lineno}: except handler returns success without re-raise"
+                for return_node in _find_returns(list(handler.body))
+            )
 
     assert not violations, f"Suspicious fallback(s) in {filepath.relative_to(PROJECT_ROOT)}:\n" + "\n".join(violations)
