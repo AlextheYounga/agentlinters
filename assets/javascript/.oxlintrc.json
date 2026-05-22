@@ -1,13 +1,13 @@
 {
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "categories": {
-        "correctness": "off",
-        "suspicious": "off",
-        "pedantic": "off",
-        "perf": "off",
-        "restriction": "off",
-        "style": "off",
-        "nursery": "off"
+        "correctness": "error",
+        "suspicious": "warn",
+        "pedantic": "warn",
+        "perf": "error",
+        "restriction": "warn",
+        "style": "warn",
+        "nursery": "warn"
     },
     "plugins": ["import"],
     "env": {
@@ -24,7 +24,6 @@
         "no-self-compare": "error",
         "no-template-curly-in-string": "warn",
         "no-unmodified-loop-condition": "error",
-        "no-unreachable-loop": "error",
         "no-constant-binary-expression": "error",
         "no-constructor-return": "error",
         "no-promise-executor-return": "error",
@@ -63,7 +62,6 @@
         "no-lonely-if": "error",
         "no-multi-assign": "error",
         "no-nested-ternary": "error",
-        "no-return-await": "error",
         "no-unneeded-ternary": "error",
         "prefer-object-spread": "error",
         "complexity": ["warn", 12],
@@ -78,9 +76,26 @@
                 "skipComments": true
             }
         ],
+        "max-lines": [
+            "error",
+            {
+                "max": 400,
+                "skipBlankLines": true,
+                "skipComments": true
+            }
+        ],
         "import/first": "error",
         "import/no-duplicates": "error",
         "import/no-mutable-exports": "error",
-        "import/no-self-import": "error"
+        "import/no-self-import": "error",
+        "import/no-default-export": "off",
+        "import/no-named-export": "off",
+        "import/no-nodejs-modules": ["error", { "allow": ["node:test", "node:assert", "node:fs", "node:path"] }],
+        "eslint/sort-keys": "off",
+        "eslint/no-continue": "off",
+        "eslint/curly": "off",
+        "no-async-await": "off",
+        "no-optional-chaining": "off",
+        "func-style": "off"
     }
 }

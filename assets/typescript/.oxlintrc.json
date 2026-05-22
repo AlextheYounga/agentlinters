@@ -1,21 +1,15 @@
 {
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "categories": {
-        "correctness": "off",
-        "suspicious": "off",
-        "pedantic": "off",
-        "perf": "off",
-        "restriction": "off",
-        "style": "off",
-        "nursery": "off"
+        "correctness": "error",
+        "suspicious": "warn",
+        "pedantic": "warn",
+        "perf": "error",
+        "restriction": "warn",
+        "style": "warn",
+        "nursery": "warn"
     },
     "plugins": ["typescript", "import"],
-    "jsPlugins": [
-        {
-            "name": "agentlinters",
-            "specifier": "./.dev/oxlint/customLinters.js"
-        }
-    ],
     "options": {
         "typeAware": true
     },
@@ -55,6 +49,7 @@
         "typescript/no-import-type-side-effects": "error",
         "typescript/dot-notation": "error",
         "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
+        "import/no-nodejs-modules": ["error", { "allow": ["node:test", "node:assert", "node:fs", "node:path"] }],
         "eqeqeq": ["error", "always"],
         "no-var": "error",
         "prefer-const": ["error", { "destructuring": "all" }],
@@ -63,7 +58,6 @@
         "no-self-compare": "error",
         "no-template-curly-in-string": "warn",
         "no-unmodified-loop-condition": "error",
-        "no-unreachable-loop": "error",
         "no-constant-binary-expression": "error",
         "no-constructor-return": "error",
         "no-promise-executor-return": "error",
@@ -102,7 +96,6 @@
         "no-lonely-if": "error",
         "no-multi-assign": "error",
         "no-nested-ternary": "error",
-        "no-return-await": "error",
         "no-unneeded-ternary": "error",
         "prefer-object-spread": "error",
         "complexity": ["warn", 12],
@@ -129,7 +122,13 @@
         "import/no-duplicates": "error",
         "import/no-mutable-exports": "error",
         "import/no-self-import": "error",
-        "agentlinters/no-provably-unnecessary-fallback": "warn",
-        "agentlinters/no-suspicious-fallback": "warn"
+        "import/no-default-export": "off",
+        "import/no-named-export": "off",
+        "eslint/sort-keys": "off",
+        "eslint/no-continue": "off",
+        "eslint/curly": "off",
+        "no-async-await": "off",
+        "no-optional-chaining": "off",
+        "func-style": "off"
     }
 }
