@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Result, anyhow};
-use toml_edit::{DocumentMut, Item, Table};
+use toml_edit::{Array, DocumentMut, Item, Table};
 
 use crate::assets::Assets;
 use crate::install::shared::copy_environment_assets_filtered;
@@ -44,22 +44,14 @@ fn merge_rust_cargo_toml(destination: &Path, summary: &mut CopySummary) -> Resul
         .ok_or_else(|| anyhow!("Bundled rust/Cargo.toml is missing [lints.clippy]."))?;
 
     let before = destination_doc.to_string();
-    let lints = destination_doc
-        .as_table_mut()
-        .entry("lints")
-        .or_insert(Item::Table(Table::new()))
-        .as_table_mut()
-        .ok_or_else(|| anyhow!("Existing Cargo.toml has a non-table 'lints' value and cannot be merged safely."))?;
-
-    let clippy = lints
-        .entry("clippy")
-        .or_insert(Item::Table(Table::new()))
-        .as_table_mut()
-        .ok_or_else(|| anyhow!("Existing Cargo.toml has a non-table 'lints.clippy' value and cannot be merged safely."))?;
+    let lints = ensure_table(destination_doc.as_table_mut(), "lints")?;
+    let clippy = ensure_table(lints, "clippy")?;
 
     for (key, value) in bundled_clippy.iter() {
         clippy[key] = value.clone();
     }
+
+    merge_rust_dev_dependencies(destination_doc.as_table_mut())?;
 
     if before != destination_doc.to_string() {
         fs::write(&destination_cargo_toml, destination_doc.to_string())?;
@@ -69,6 +61,30 @@ fn merge_rust_cargo_toml(destination: &Path, summary: &mut CopySummary) -> Resul
     }
 
     Ok(())
+}
+
+fn merge_rust_dev_dependencies(root: &mut Table) -> Result<()> {
+    let dev_dependencies = ensure_table(root, "dev-dependencies")?;
+    let syn = dev_dependencies.entry("syn").or_insert(Item::Table(Table::new()));
+    let syn_table = syn
+        .as_table_mut()
+        .ok_or_else(|| anyhow!("Existing Cargo.toml has a non-table 'dev-dependencies.syn' value and cannot be merged safely."))?;
+
+    syn_table["version"] = "2".into();
+    let mut features = Array::new();
+    features.push("full");
+    features.push("extra-traits");
+    features.push("visit");
+    syn_table["features"] = features.into();
+
+    Ok(())
+}
+
+fn ensure_table<'a>(root: &'a mut Table, key: &str) -> Result<&'a mut Table> {
+    root.entry(key)
+        .or_insert(Item::Table(Table::new()))
+        .as_table_mut()
+        .ok_or_else(|| anyhow!("Existing Cargo.toml has a non-table '{key}' value and cannot be merged safely."))
 }
 
 #[cfg(test)]
@@ -110,6 +126,11 @@ unwrap_used = "allow"
         assert!(merged.contains("serde = \"1\""));
         assert!(merged.contains("[lints.clippy]"));
         assert!(merged.contains("unwrap_used = \"deny\""));
+        assert!(merged.contains("[dev-dependencies.syn]"));
+        assert!(merged.contains("version = \"2\""));
+        assert!(merged.contains("full"));
+        assert!(merged.contains("extra-traits"));
+        assert!(merged.contains("visit"));
 
         let _ = fs::remove_dir_all(&temp_dir);
     }
@@ -141,6 +162,11 @@ edition = "2021"
         let merged = fs::read_to_string(&destination_cargo).expect("read merged cargo");
         assert!(merged.contains("[lints.clippy]"));
         assert!(merged.contains("unwrap_used = \"deny\""));
+        assert!(merged.contains("[dev-dependencies.syn]"));
+        assert!(merged.contains("version = \"2\""));
+        assert!(merged.contains("full"));
+        assert!(merged.contains("extra-traits"));
+        assert!(merged.contains("visit"));
 
         let _ = fs::remove_dir_all(&temp_dir);
     }

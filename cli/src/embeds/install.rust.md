@@ -6,14 +6,10 @@ Install Rust linting and formatting components:
 rustup component add clippy rustfmt
 ```
 
-Add `syn` as a dev-dependency for clean-code integration tests:
-
-```bash
-cargo add --dev syn --features full,extra-traits,visit
-```
-
 Run clean-code tests:
 
 ```bash
 cargo test cleancode_
 ```
+
+The installer adds the `syn` dev-dependency needed by the Rust clean-code tests.

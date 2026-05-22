@@ -45,7 +45,7 @@ fn visit_dirs(dir: &Path, file_count: &mut usize, violations: &mut Vec<String>) 
                 let line_count = content.lines().count();
                 if line_count > MAX_LINES {
                     let relative = path.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap_or(&path);
-                    violations.push(format!("  {relative}: {} lines (max {MAX_LINES})", line_count));
+                    violations.push(format!("  {}: {} lines (max {MAX_LINES})", relative.display(), line_count));
                 }
             }
         }

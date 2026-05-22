@@ -138,7 +138,7 @@ fn no_literal_wrapped_fallback() {
 
         for msg in &visitor.violations {
             let relative = file.strip_prefix(project_root).unwrap_or(file);
-            all_violations.push(format!("  {relative} — {msg}"));
+            all_violations.push(format!("  {} — {msg}", relative.display()));
         }
     }
 
