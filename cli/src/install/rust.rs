@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::Path;
 
-use anyhow::{Result, anyhow, bail};
-use toml_edit::{DocumentMut, table};
+use anyhow::{Result, anyhow};
+use toml_edit::{DocumentMut, Item, Table};
 
 use crate::assets::Assets;
 use crate::install::shared::copy_environment_assets_filtered;
@@ -44,21 +44,21 @@ fn merge_rust_cargo_toml(destination: &Path, summary: &mut CopySummary) -> Resul
         .ok_or_else(|| anyhow!("Bundled rust/Cargo.toml is missing [lints.clippy]."))?;
 
     let before = destination_doc.to_string();
-    if destination_doc["lints"].is_none() {
-        destination_doc["lints"] = table();
-    }
-    if !destination_doc["lints"].is_table() {
-        bail!("Existing Cargo.toml has a non-table 'lints' value and cannot be merged safely.");
-    }
-    if destination_doc["lints"]["clippy"].is_none() {
-        destination_doc["lints"]["clippy"] = table();
-    }
-    if !destination_doc["lints"]["clippy"].is_table() {
-        bail!("Existing Cargo.toml has a non-table 'lints.clippy' value and cannot be merged safely.");
-    }
+    let lints = destination_doc
+        .as_table_mut()
+        .entry("lints")
+        .or_insert(Item::Table(Table::new()))
+        .as_table_mut()
+        .ok_or_else(|| anyhow!("Existing Cargo.toml has a non-table 'lints' value and cannot be merged safely."))?;
+
+    let clippy = lints
+        .entry("clippy")
+        .or_insert(Item::Table(Table::new()))
+        .as_table_mut()
+        .ok_or_else(|| anyhow!("Existing Cargo.toml has a non-table 'lints.clippy' value and cannot be merged safely."))?;
 
     for (key, value) in bundled_clippy.iter() {
-        destination_doc["lints"]["clippy"][key] = value.clone();
+        clippy[key] = value.clone();
     }
 
     if before != destination_doc.to_string() {
@@ -108,6 +108,37 @@ unwrap_used = "allow"
         let merged = fs::read_to_string(&destination_cargo).expect("read merged cargo");
         assert!(merged.contains("[package]"));
         assert!(merged.contains("serde = \"1\""));
+        assert!(merged.contains("[lints.clippy]"));
+        assert!(merged.contains("unwrap_used = \"deny\""));
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn creates_missing_lints_tables_before_merging_rust_clippy_lints() {
+        let unique = format!(
+            "agentlinters_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_nanos()
+        );
+        let temp_dir = std::env::temp_dir().join(unique);
+        fs::create_dir_all(&temp_dir).expect("create temp dir");
+
+        let destination_cargo = temp_dir.join("Cargo.toml");
+        fs::write(
+            &destination_cargo,
+            r#"[package]
+name = "sample"
+version = "0.1.0"
+edition = "2021"
+"#,
+        )
+        .expect("write base cargo");
+
+        let mut summary = CopySummary::default();
+        merge_rust_cargo_toml(&temp_dir, &mut summary).expect("merge rust cargo lints");
+
+        let merged = fs::read_to_string(&destination_cargo).expect("read merged cargo");
         assert!(merged.contains("[lints.clippy]"));
         assert!(merged.contains("unwrap_used = \"deny\""));
 
