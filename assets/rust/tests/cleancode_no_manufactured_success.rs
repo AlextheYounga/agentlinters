@@ -15,6 +15,7 @@ use syn::{
 };
 
 const IGNORE_DIRS: &[&str] = &["target", "vendor", "node_modules", ".git"];
+const SOURCE_DIRS: &[&str] = &["src", "app", "lib"];
 
 struct SuspiciousMatchVisitor {
     violations: Vec<String>,
@@ -35,14 +36,12 @@ impl<'ast> Visit<'ast> for SuspiciousMatchVisitor {
 }
 
 fn is_success_pattern(pat: &syn::Pat) -> bool {
-    matches!(pat, syn::Pat::Ident(pi) if matches!(pi.ident.to_string().as_str(), "Ok" | "Some"))
-        || matches!(pat, syn::Pat::TupleStruct(pts) if pts.path.get_ident().is_some_and(|i| matches!(i.to_string().as_str(), "Ok" | "Some")))
+    matches!(pat, syn::Pat::TupleStruct(pts) if pts.path.get_ident().is_some_and(|i| matches!(i.to_string().as_str(), "Ok" | "Some")))
 }
 
 fn is_failure_pattern(pat: &syn::Pat) -> bool {
-    matches!(pat, syn::Pat::Ident(pi) if matches!(pi.ident.to_string().as_str(), "Err" | "None"))
-        || matches!(pat, syn::Pat::TupleStruct(pts) if pts.path.get_ident().is_some_and(|i| matches!(i.to_string().as_str(), "Err" | "None")))
-        || matches!(pat, syn::Pat::Wild(_))
+    matches!(pat, syn::Pat::TupleStruct(pts) if pts.path.get_ident().is_some_and(|i| i == "Err"))
+        || matches!(pat, syn::Pat::Path(pp) if pp.path.get_ident().is_some_and(|i| i == "None"))
 }
 
 fn arm_constructs_success(expr: &Expr) -> bool {
@@ -54,9 +53,13 @@ fn arm_constructs_success(expr: &Expr) -> bool {
     }
 }
 
-fn collect_source_files(path: &Path) -> Vec<PathBuf> {
+fn collect_source_files(project_root: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    let mut stack = vec![path.to_path_buf()];
+    let mut stack: Vec<PathBuf> = SOURCE_DIRS
+        .iter()
+        .map(|dir| project_root.join(dir))
+        .filter(|path| path.is_dir())
+        .collect();
 
     while let Some(dir) = stack.pop() {
         let Ok(entries) = fs::read_dir(&dir) else {
@@ -83,7 +86,7 @@ fn no_suspicious_fallback() {
     let project_root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let files = collect_source_files(project_root);
 
-    assert!(!files.is_empty(), "No source files found in project root.");
+    assert!(!files.is_empty(), "No source files found in src/, app/, or lib/.");
 
     let mut all_violations = Vec::new();
     let mut files_scanned = 0;

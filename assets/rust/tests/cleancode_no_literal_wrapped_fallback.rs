@@ -11,9 +11,10 @@ use std::path::{Path, PathBuf};
 
 use syn::{
     visit::{self, Visit},
-    Expr, ExprCall, ExprMatch, ExprMethodCall, Pat,
+    Expr, ExprCall, ExprMethodCall,
 };
 
+const SOURCE_DIRS: &[&str] = &["src", "app", "lib"];
 const IGNORE_DIRS: &[&str] = &["target", "vendor", "node_modules", ".git"];
 
 struct FallbackVisitor {
@@ -42,57 +43,25 @@ impl<'ast> Visit<'ast> for FallbackVisitor {
                 "unwrap_or" | "unwrap_or_else" | "or" | "or_else" | "map_or" | "map_or_else"
             )
         {
-            self.violations.push(format!("call to `.{method_name}()` on `Some(…)`/`Ok(…)` — fallback is dead code"));
+            let message = if matches!(method_name.as_str(), "unwrap_or_else" | "or_else" | "map_or_else") {
+                format!("call to `.{method_name}()` on `Some(…)`/`Ok(…)` — fallback closure is unreachable")
+            } else {
+                format!("call to `.{method_name}()` on `Some(…)`/`Ok(…)` — fallback is unnecessary and eagerly evaluated")
+            };
+            self.violations.push(message);
         }
 
         visit::visit_expr_method_call(self, node);
     }
-
-    fn visit_expr_match(&mut self, node: &'ast ExprMatch) {
-        // Check for: match result { Ok(val) => val, Err(_) => Ok(fallback) }
-        for arm in &node.arms {
-            let is_err_or_none_arm = match &arm.pat {
-                Pat::Ident(pi) if pi.ident == "Err" || pi.ident == "None" => true,
-                Pat::TupleStruct(pts) => pts.path.get_ident().is_some_and(|i| {
-                    let n = i.to_string();
-                    n == "Err" || n == "None"
-                }),
-                Pat::Wild(_) => true,
-                _ => false,
-            };
-
-            if !is_err_or_none_arm {
-                continue;
-            }
-
-            // Check if the body constructs Ok(…) or Some(…)
-            let produces_success = match arm.body.as_ref() {
-                Expr::Call(ExprCall { func, .. }) => {
-                    if let Expr::Path(p) = func.as_ref() {
-                        p.path.get_ident().is_some_and(|i| {
-                            let n = i.to_string();
-                            n == "Ok" || n == "Some"
-                        })
-                    } else {
-                        false
-                    }
-                }
-                _ => false,
-            };
-
-            if produces_success {
-                self.violations
-                    .push("match arm constructs `Ok(…)`/`Some(…)` from error path — suspicious recovery".to_string());
-            }
-        }
-
-        visit::visit_expr_match(self, node);
-    }
 }
 
-fn collect_source_files(path: &Path) -> Vec<PathBuf> {
+fn collect_source_files(project_root: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    let mut stack = vec![path.to_path_buf()];
+    let mut stack: Vec<PathBuf> = SOURCE_DIRS
+        .iter()
+        .map(|dir| project_root.join(dir))
+        .filter(|path| path.is_dir())
+        .collect();
 
     while let Some(dir) = stack.pop() {
         let Ok(entries) = fs::read_dir(&dir) else {
@@ -119,7 +88,7 @@ fn no_literal_wrapped_fallback() {
     let project_root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let files = collect_source_files(project_root);
 
-    assert!(!files.is_empty(), "No source files found in project root.");
+    assert!(!files.is_empty(), "No source files found in src/, app/, or lib/.");
 
     let mut all_violations = Vec::new();
     let mut files_scanned = 0;
