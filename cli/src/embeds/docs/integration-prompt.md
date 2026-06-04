@@ -2,8 +2,6 @@
 
 Please help me integrate our linters with my existing project.
 
-The following lint configs have been installed under `./docs/lints`:
-
 ## What These Linters Do
 
 These linters are opinionated, Clean Code-first configurations designed to help AI coding agents produce readable, maintainable, and correct code by default.
@@ -19,7 +17,7 @@ They enforce strict standards for:
 
 ## What to Check
 
-Please review the following files that were installed under `./docs/lints`:
+Please review the following files that were installed:
 
 [LIST INSTALLED LINT FILES HERE - e.g., from cargo install or copied paths]
 

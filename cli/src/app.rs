@@ -1,15 +1,15 @@
 use std::collections::HashSet;
+use std::path::Path;
 
 use anyhow::{Result, bail};
 use clap::Parser;
 use dialoguer::MultiSelect;
-use std::path::Path;
 
 use crate::args::{Cli, Commands, InstallArgs, parse_environment_list};
-use crate::assets::{load_environments, read_setup_guide};
+use crate::assets::{load_environments, read_doc_template, read_setup_guide};
 use crate::install::install_environment;
 use crate::summary::{CopySummary, InstallMode};
-use crate::utils::write_if_changed;
+use crate::utils::{style, write_if_changed};
 
 pub fn run() -> Result<()> {
     let cli = Cli::parse();
@@ -42,11 +42,16 @@ fn install(args: InstallArgs) -> Result<()> {
         if unique.len() > 1 { InstallMode::MultipleEnvironments } else { InstallMode::SingleEnvironment };
 
     let mut summary = CopySummary::default();
+    let mut env_summaries: Vec<(String, CopySummary)> = Vec::new();
     for environment in &unique {
-        summary.merge(install_environment(environment, &destination, install_mode, false)?);
+        let env_summary = install_environment(environment, &destination, install_mode, false)?;
+        env_summaries.push((environment.clone(), env_summary));
+    }
+    for (_, env_summary) in &env_summaries {
+        summary.merge(env_summary.clone());
     }
 
-    copy_docs_lints(&destination, &mut summary)?;
+    write_docs(&destination, &env_summaries)?;
     print_install_summary(&summary);
     print_setup_guides(&unique)?;
     Ok(())
@@ -78,108 +83,109 @@ fn validate_environments(environments: &[String], supported: &[String]) -> Resul
     Ok(())
 }
 
+fn environment_label(environment: &str) -> String {
+    match environment {
+        "javascript" => "JavaScript".to_string(),
+        "typescript" => "TypeScript".to_string(),
+        "python" => "Python".to_string(),
+        "ruby" => "Ruby".to_string(),
+        "rust" => "Rust".to_string(),
+        "php" => "PHP".to_string(),
+        "shell" => "Shell".to_string(),
+        "react" => "React".to_string(),
+        "vue" => "Vue".to_string(),
+        other => other.to_string(),
+    }
+}
+
 fn print_setup_guides(environments: &[String]) -> Result<()> {
     if environments.is_empty() {
         return Ok(());
     }
 
-    println!("\nManual setup instructions (run these yourself in project root):");
+    println!("\n{}", style("Manual setup instructions (run these yourself in project root):", "\x1b[1;34m"));
 
     for environment in environments {
         let guide = read_setup_guide(environment)?;
-        println!("\n===== {environment} =====");
+        println!("\n{}", style(format!("===== {environment} ====="), "\x1b[1;36m"));
         println!("{guide}");
+        let language = environment_label(environment);
+        let prompt_path = format!("./docs/lints/{environment}/integration-prompt.md");
+        println!(
+            "{} {}",
+            style("Agent prompt:", "\x1b[1;33m"),
+            style(
+                format!(
+                    "Read {prompt_path} for the full integration prompt and use it to integrate the installed {language} linters."
+                ),
+                "\x1b[1;36m"
+            )
+        );
     }
 
-    println!("\nDocumentation is available in ./docs/lints");
+    println!("\n{}", style("Integration prompts installed to ./docs/lints/", "\x1b[1;35m"));
+
+    for environment in environments {
+        println!("  {}", style(format!("./docs/lints/{environment}/integration-prompt.md"), "\x1b[1;36m"));
+    }
+
     Ok(())
 }
 
 fn print_install_summary(summary: &CopySummary) {
     if !summary.root_installed.is_empty() {
-        println!("\nInstalled {} file(s) to project root:", summary.root_installed.len());
+        println!("\n{}", style(format!("Installed {} file(s) to project root:", summary.root_installed.len()), "\x1b[1;32m"));
         for path in &summary.root_installed {
-            println!("  - {path}");
+            println!("  - {}", style(path, "\x1b[1;36m"));
         }
     }
 
     if !summary.redirected_to_linters.is_empty() {
-        println!("\nRedirected {} colliding file(s) to '.linters':", summary.redirected_to_linters.len());
+        println!("\n{}", style(format!("Redirected {} colliding file(s) to '.linters':", summary.redirected_to_linters.len()), "\x1b[1;33m"));
         for path in &summary.redirected_to_linters {
-            println!("  - {path}");
+            println!("  - {}", style(path, "\x1b[1;36m"));
         }
     }
 
     if !summary.skipped_identical.is_empty() {
-        println!("\nSkipped {} unchanged file(s):", summary.skipped_identical.len());
+        println!("\n{}", style(format!("Skipped {} unchanged file(s):", summary.skipped_identical.len()), "\x1b[2;37m"));
         for path in &summary.skipped_identical {
-            println!("  - {path}");
-        }
-    }
-
-    if !summary.docs_installed.is_empty() {
-        println!("\nInstalled {} documentation file(s) to project root:", summary.docs_installed.len());
-        for path in &summary.docs_installed {
-            println!("  - {path}");
+            println!("  - {}", style(path, "\x1b[1;36m"));
         }
     }
 }
 
-fn copy_docs_lints(destination: &Path, summary: &mut CopySummary) -> Result<()> {
-    eprintln!("DEBUG: copy_docs_lints called");
-    let prefix = "docs/lints/";
-    let mut found = false;
+fn write_docs(destination: &Path, env_summaries: &[(String, CopySummary)]) -> Result<()> {
+    let docs_dir = destination.join("docs").join("lints");
 
-    for path in crate::assets::Assets::iter() {
-        let path_str = path.as_ref();
-        if !path_str.starts_with(prefix) {
-            continue;
-        }
+    // Write README.md
+    let readme_content = read_doc_template("README.md")?;
+    write_if_changed(&docs_dir.join("README.md"), readme_content.as_bytes())?;
 
-        found = true;
+    // Write one integration-prompt.md per installed environment
+    for (environment, summary) in env_summaries {
+        let template = read_doc_template("integration-prompt.md")?;
 
-        let relative = &path_str[prefix.len()..];
-        if relative.is_empty() {
-            continue;
-        }
-
-        let file = crate::assets::Assets::get(path_str).unwrap();
-        let dest_path = destination.join(relative);
-
-        let content = String::from_utf8_lossy(file.data.as_ref()).to_string();
-
-        // Fill in the placeholder with installed lint files
-        let content = if relative == "integration-prompt.md" {
-            let installed_files = if !summary.root_installed.is_empty() {
-                summary
-                    .root_installed
-                    .iter()
-                    .map(|f| format!("  - {f}"))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            } else {
-                "  (No lint config files were installed)".to_string()
-            };
-
-            content.replace(
-                "[LIST INSTALLED LINT FILES HERE - e.g., from cargo install or copied paths]",
-                &installed_files,
-            )
+        let installed_files = if !summary.root_installed.is_empty() {
+            summary
+                .root_installed
+                .iter()
+                .map(|f| format!("  - {f}"))
+                .collect::<Vec<_>>()
+                .join("\n")
         } else {
-            content
+            "  (No lint config files were installed)".to_string()
         };
 
-        if write_if_changed(&dest_path, content.as_bytes())? {
-            summary.docs_installed.push(relative.to_string());
-        }
-    }
+        let content = template.replace(
+            "[LIST INSTALLED LINT FILES HERE - e.g., from cargo install or copied paths]",
+            &installed_files,
+        );
 
-    if !found {
-        return Ok(());
+        let env_dir = docs_dir.join(environment);
+        let dest_path = env_dir.join("integration-prompt.md");
+        write_if_changed(&dest_path, content.as_bytes())?;
     }
-
-    // Debug: print summary.root_installed
-    eprintln!("DEBUG: summary.root_installed = {:?}", summary.root_installed);
 
     Ok(())
 }
@@ -190,7 +196,7 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn copy_docs_lints_installs_documentation_files() {
+    fn write_docs_installs_integration_prompts() {
         let unique = format!(
             "agentlinters_test_docs_{}_{}",
             std::process::id(),
@@ -202,11 +208,24 @@ mod tests {
         let temp_dir = std::env::temp_dir().join(unique);
         fs::create_dir_all(&temp_dir).expect("create temp dir");
 
-        let mut summary = CopySummary::default();
-        copy_docs_lints(&temp_dir, &mut summary).expect("copy docs");
+        let env_summaries = vec![(
+            "javascript".to_string(),
+            CopySummary {
+                root_installed: vec![".oxlintrc.json".to_string()],
+                ..Default::default()
+            },
+        )];
 
-        // Check that docs files were installed
-        assert!(!summary.docs_installed.is_empty(), "Expected docs to be installed");
+        write_docs(&temp_dir, &env_summaries).expect("write docs");
+
+        let prompt_path = temp_dir.join("docs").join("lints").join("javascript").join("integration-prompt.md");
+        assert!(prompt_path.exists(), "Expected integration prompt to exist at {prompt_path:?}");
+
+        let readme_path = temp_dir.join("docs").join("lints").join("README.md");
+        assert!(readme_path.exists(), "Expected README to exist at {readme_path:?}");
+
+        let content = fs::read_to_string(&prompt_path).expect("read prompt");
+        assert!(content.contains(".oxlintrc.json"), "Prompt should contain the installed file list");
 
         let _ = fs::remove_dir_all(&temp_dir);
     }

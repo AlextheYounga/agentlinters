@@ -14,6 +14,7 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::summary::{CopySummary, InstallMode};
+use crate::utils::style;
 
 use self::shared::copy_environment_assets;
 
@@ -23,7 +24,7 @@ pub fn install_environment(
     install_mode: InstallMode,
     keep_markdown_docs: bool,
 ) -> Result<CopySummary> {
-    println!("Installing lints for '{environment}'...");
+    println!("{}", style(format!("Installing lints for '{environment}'..."), "\x1b[1;34m"));
 
     let summary = match environment {
         "javascript" => javascript::install_javascript_assets(destination, install_mode, keep_markdown_docs)?,
@@ -38,6 +39,6 @@ pub fn install_environment(
         _ => copy_environment_assets(environment, destination, install_mode, keep_markdown_docs)?,
     };
 
-    println!("Installed '{environment}'.");
+    println!("{}", style(format!("Installed '{environment}'."), "\x1b[1;32m"));
     Ok(summary)
 }

@@ -9,7 +9,21 @@ pub struct Assets;
 
 #[derive(Embed)]
 #[folder = "src/embeds"]
-struct SetupGuides;
+struct EmbeddedFiles;
+
+pub fn read_setup_guide(environment: &str) -> Result<String> {
+    let guide_name = format!("install.{environment}.md");
+    let file = EmbeddedFiles::get(&guide_name)
+        .ok_or_else(|| anyhow::anyhow!("Missing bundled setup guide for '{environment}'."))?;
+    Ok(String::from_utf8_lossy(file.data.as_ref()).into_owned())
+}
+
+pub fn read_doc_template(path: &str) -> Result<String> {
+    let full_path = format!("docs/{path}");
+    let file = EmbeddedFiles::get(&full_path)
+        .ok_or_else(|| anyhow::anyhow!("Missing bundled doc template 'docs/{path}'."))?;
+    Ok(String::from_utf8_lossy(file.data.as_ref()).into_owned())
+}
 
 pub fn load_environments() -> Result<Vec<String>> {
     let mut seen = HashSet::new();
@@ -37,11 +51,4 @@ pub fn load_environments() -> Result<Vec<String>> {
 
     environments.sort();
     Ok(environments)
-}
-
-pub fn read_setup_guide(environment: &str) -> Result<String> {
-    let guide_name = format!("install.{environment}.md");
-    let guide = SetupGuides::get(&guide_name)
-        .ok_or_else(|| anyhow::anyhow!("Missing bundled setup guide for '{environment}'."))?;
-    Ok(String::from_utf8_lossy(guide.data.as_ref()).into_owned())
 }

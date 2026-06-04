@@ -1,6 +1,19 @@
 use std::path::{Path, PathBuf};
+use std::io::IsTerminal;
 
 use anyhow::Result;
+
+pub fn color_enabled() -> bool {
+    std::env::var_os("NO_COLOR").is_none() && std::io::stdout().is_terminal()
+}
+
+pub fn style(text: impl AsRef<str>, open: &str) -> String {
+    if color_enabled() {
+        format!("{open}{}\x1b[0m", text.as_ref())
+    } else {
+        text.as_ref().to_owned()
+    }
+}
 
 pub fn to_relative_display(path: &Path, destination: &Path) -> String {
     path.strip_prefix(destination).unwrap_or(path).display().to_string()
