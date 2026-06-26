@@ -9,9 +9,10 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::ops::RangeInclusive;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-const IGNORE_DIRS: &[&str] = &["target", "vendor", "node_modules", ".git", ".worktrees", "tests"];
+const SOURCE_DIRS: &[&str] = &["src", "app", "lib"];
+const IGNORE_DIRS: &[&str] = &["target", "vendor", "node_modules", ".git"];
 
 #[derive(Debug)]
 struct StateLiteral {
@@ -31,10 +32,10 @@ enum StateKind {
 /// Detects duplicated string literals that carry product state.
 #[test]
 fn no_duplicated_state_literals() {
-    let project_root = workspace_root();
+    let project_root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let literals = collect_state_literals(project_root);
 
-    assert!(!literals.is_empty(), "No production Rust state literals found under crates/.");
+    assert!(!literals.is_empty(), "No production Rust state literals found under src/, app/, or lib/.");
 
     let mut by_value: BTreeMap<(StateKind, String), Vec<StateLiteral>> = BTreeMap::new();
     for literal in literals {
@@ -54,16 +55,13 @@ fn no_duplicated_state_literals() {
     );
 }
 
-fn workspace_root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("tests/cleancode should live under the workspace root")
-}
-
 fn collect_state_literals(project_root: &Path) -> Vec<StateLiteral> {
     let mut literals = Vec::new();
-    let mut stack = vec![project_root.join("crates")];
+    let mut stack: Vec<PathBuf> = SOURCE_DIRS
+        .iter()
+        .map(|dir| project_root.join(dir))
+        .filter(|path| path.is_dir())
+        .collect();
 
     while let Some(dir) = stack.pop() {
         let Ok(entries) = fs::read_dir(&dir) else {

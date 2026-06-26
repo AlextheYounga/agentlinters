@@ -17,9 +17,9 @@ Single Rust binary using `rust-embed` to bundle assets at compile time. No exter
 ### Build
 
 ```bash
-cargo build --release
+cd cli && cargo build --release
 # or
-./cli/compile.sh
+cd cli && ./compile.sh
 ```
 
 Output binary: `cli/agentlinters`
@@ -27,11 +27,12 @@ Output binary: `cli/agentlinters`
 ## CLI Usage
 
 ```bash
-agentlinters [OPTIONS]
+agentlinters
+agentlinters install [OPTIONS]
 ```
 
-- `--env <ENVIRONMENT>` — Repeatable flag, specify one or more environments (e.g. `--env rust --env python`)
-- `--list <LIST>` — Comma-separated environments string (e.g. `--list "rust,python"`)
+- `install --env <ENVIRONMENT>` — Repeatable flag, specify one or more environments (e.g. `agentlinters install --env rust --env python`)
+- `install --list <LIST>` — Comma-separated environments string (e.g. `agentlinters install --list "rust,python"`)
 
 When run without flags, discovers all supported environments and opens an interactive `MultiSelect` prompt to let the user pick.
 
@@ -39,12 +40,12 @@ When run without flags, discovers all supported environments and opens an intera
 
 1. Iterates over embedded `assets/{environment}/` files
 2. Copies each file to the current working directory relative to its asset path
-3. **Existing files are never overwritten** — collisions are redirected:
+3. **Existing project files are never overwritten** — collisions are redirected:
    - Single environment: `.linters/{flattened_path}` (separators → `__`)
    - Multiple environments: `.linters/{environment}/{relative_path}`
 4. Uses `write_if_changed` to avoid unnecessary writes (checks content identity)
 5. Prints setup guide (package install commands) to stdout per environment
-6. Writes `docs/lints/README.md` and `docs/lints/{environment}/integration-prompt.md`
+6. Writes `docs/lints/README.md` and `docs/lints/{environment}/integration-prompt.md` when the generated content changes
 
 ### Rust special handling
 

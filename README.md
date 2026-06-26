@@ -6,7 +6,7 @@ Linter configs with opinions. Strong ones. Built around Clean Code, because read
 
 A single Rust binary. Embeds everything at compile time. No runtime dependencies, no fetch step, no "please run `npm install` first" nonsense. You run `agentlinters`, it copies the right configs into your project, tells you what to install, and writes a prompt you can hand to an AI agent to finish the integration. That's it.
 
-It will never overwrite your existing files. Collisions go to `.linters/`. You decide what to do with them. The tool has manners.
+It will not overwrite your existing project files. Collisions go to `.linters/`. Generated docs live under `docs/lints/` and are updated when they change. The tool has manners.
 
 ## Supported environments
 
@@ -31,7 +31,7 @@ React and Vue ride on top of the JS/TS OXLint setup with framework-specific rule
 Install it:
 
 ```bash
-cargo install --git https://github.com/AlextheYounga/agentlinters agentlinters
+cargo install --git https://github.com/AlextheYounga/agentlinters --path cli
 ```
 
 Run it from any project directory:
@@ -45,8 +45,8 @@ You'll get a multi-select prompt. Pick what you want. Done.
 Or skip the prompt:
 
 ```bash
-agentlinters --env rust --env python
-agentlinters --list "rust,python"
+agentlinters install --env rust --env python
+agentlinters install --list "rust,python"
 ```
 
 The CLI copies config files only. It does not install packages for you. It prints the commands you need to run. You run them. This is intentional — the tool places files, you own the project.
