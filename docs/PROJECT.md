@@ -57,14 +57,14 @@ The Rust installer (`install/rust.rs`) skips generic copy of `Cargo.toml`, inste
 
 | Environment | Linter | Formatter | Clean code tests |
 |---|---|---|---|
-| javascript | OXLint | Oxfmt | 2 (suspicious fallback, unnecessary fallback) |
-| typescript | OXLint | Oxfmt | 2 (suspicious fallback, unnecessary fallback) |
+| javascript | OXLint | Oxfmt | 5 (suspicious fallback, unnecessary fallback, duplicated state, legacy terms, file too long) |
+| typescript | OXLint | Oxfmt | 5 (suspicious fallback, unnecessary fallback, duplicated state, legacy terms, file too long) |
 | react | OXLint (react config) | Oxfmt | — (inherits JS/TS tests) |
 | vue | OXLint (vue config) | Oxfmt | — (inherits JS/TS tests) |
-| python | Ruff + Pylint | Ruff | 2 (suspicious fallback, unnecessary fallback) |
-| ruby | RuboCop | RuboCop | 2 (suspicious fallback, unnecessary fallback) |
+| python | Ruff + Pylint | Ruff | 5 (suspicious fallback, unnecessary fallback, duplicated state, legacy terms, file too long) |
+| ruby | RuboCop | RuboCop | 5 (suspicious fallback, unnecessary fallback, duplicated state, legacy terms, file too long) |
 | rust | Clippy | rustfmt | 5 (duplicated state, legacy terms, manufactured success, literal wrapped fallback, file too long) |
-| php | PHPStan | Pint | 2 (suspicious fallback, unnecessary fallback) |
+| php | PHPStan | Pint | 5 (suspicious fallback, unnecessary fallback, duplicated state, legacy terms, file too long) |
 | shell | ShellCheck | shfmt | 0 |
 
 React and Vue are separate environments but share the same JS/TS OXLint infrastructure with framework-specific config files (`.oxlintrc.react.json`, `.oxlintrc.vue.json`).
@@ -74,7 +74,10 @@ React and Vue are separate environments but share the same JS/TS OXLint infrastr
 Cross-language checks for anti-patterns:
 - **Suspicious fallback**: try/catch (or begin/rescue) that returns success without rethrowing
 - **Unnecessary fallback**: `??`/`||`/`or` with always-truthy/non-null left operand
-- **Rust-only**: duplicated state literals, legacy terminology, manufactured success, wrapped literal fallback, file length > 400 lines
+- **Duplicated state**: string literals that look like paths, env vars, or config keys repeated across multiple files
+- **Legacy terms**: code containing "legacy", "temporary", "hack", "workaround", "backcompat", or "deprecated"
+- **File length**: source files must stay at or below 400 lines
+- **Rust-only**: manufactured success (match arms), literal wrapped fallback (Some/Ok unwrap_or patterns)
 
 Test frameworks vary by environment:
 - Rust: `#[test]` with `syn` AST visitor (dev-dep added automatically)
