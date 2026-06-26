@@ -1,54 +1,81 @@
 # Agent Linters
 
-Opinionated linter configs built around Clean Code principles, designed to help AI coding agents produce code that is readable, maintainable, and correct by default. Drop these into your projects to give agents (and humans) strong guardrails out of the box.
+Linter configs with opinions. Strong ones. Built around Clean Code, because readable code beats clever code every time. Drop them into a project and your AI agent — or your human teammate — gets real guardrails out of the box. No hand-wavy "best practices" docs to argue about. The rules are the rules.
 
-## Configs
+## What it is
 
-| Language | Linter | Formatter | Configs |
-|----------|--------|-----------|---------|
-| JavaScript | ESLint | Prettier | `javascript/js/eslint.config.js`, `javascript/plugins/agentlinters-eslint-plugin.js`, `prettier/.prettierrc` |
-| TypeScript | Oxlint | Oxlint | `javascript/typescript/eslint.config.js`, `javascript/plugins/agentlinters-eslint-plugin.js`, `prettier/.prettierrc` |
-| React | ESLint | Prettier | `javascript/react/eslint.config.js`, `javascript/plugins/agentlinters-eslint-plugin.js`, `prettier/.prettierrc` |
-| Vue | ESLint | Prettier | `javascript/vue/eslint.config.js`, `javascript/plugins/agentlinters-eslint-plugin.js`, `prettier/.prettierrc` |
-| HTML | — | Prettier | `prettier/.prettierrc` |
-| Markdown | — | Prettier | `prettier/.prettierrc` |
-| YAML | — | Prettier | `prettier/.prettierrc` |
-| GraphQL | — | Prettier | `prettier/.prettierrc` |
-| Python | Ruff + fallback checker | Ruff | `python/ruff.toml`, `python/fallback_checker.py` |
-| Ruby | RuboCop | RuboCop | `ruby/rubocop.yml` |
-| Rust | Clippy + Dylint | rustfmt | `rust/Cargo.toml`, `rust/clippy.toml`, `rust/rustfmt.toml`, `rust/.dylint/custom_lints` |
-| PHP | PHPStan + Larastan (+ optional custom rule) | Pint | `php/phpstan.neon`, `php/pint.json`, `php/custom-rules` |
-| Shell | ShellCheck | shfmt | `shell/.shellcheckrc`, `shell/.editorconfig` |
+A single Rust binary. Embeds everything at compile time. No runtime dependencies, no fetch step, no "please run `npm install` first" nonsense. You run `agentlinters`, it copies the right configs into your project, tells you what to install, and writes a prompt you can hand to an AI agent to finish the integration. That's it.
+
+It will never overwrite your existing files. Collisions go to `.linters/`. You decide what to do with them. The tool has manners.
+
+## Supported environments
+
+Nine of them. Each gets linter config, formatter config where applicable, and — for most — a couple of clean-code tests that catch the kind of fallbacks and dead branches that sneak in when nobody's watching.
+
+| Environment | Linter | Formatter | Clean code tests |
+|---|---|---|---|
+| JavaScript | OXLint | Oxfmt | Suspicious fallback, unnecessary fallback |
+| TypeScript | OXLint | Oxfmt | Suspicious fallback, unnecessary fallback |
+| React | OXLint (react) | Oxfmt | Inherits JS/TS tests |
+| Vue | OXLint (vue) | Oxfmt | Inherits JS/TS tests |
+| Python | Ruff + Pylint | Ruff | Suspicious fallback, unnecessary fallback |
+| Ruby | RuboCop | RuboCop | Suspicious fallback, unnecessary fallback |
+| Rust | Clippy | rustfmt | Duplicated state, legacy terms, manufactured success, wrapped fallback, file too long |
+| PHP | PHPStan | Pint | Suspicious fallback, unnecessary fallback |
+| Shell | ShellCheck | shfmt | — |
+
+React and Vue ride on top of the JS/TS OXLint setup with framework-specific rule files. No separate ecosystems to wrangle.
 
 ## Usage
 
-Install the CLI globally with Cargo:
+Install it:
 
 ```bash
 cargo install --git https://github.com/AlextheYounga/agentlinters agentlinters
 ```
 
-Then run it from any project directory:
+Run it from any project directory:
 
 ```bash
 agentlinters
 ```
 
-The CLI copies lint config files only. It does not install package dependencies automatically; instead it prints environment-specific setup commands for you to run manually.
+You'll get a multi-select prompt. Pick what you want. Done.
 
-Copy the relevant config files into your project using the paths shown above, or symlink them from this repo. Each config is self-contained when used at the documented path.
+Or skip the prompt:
 
-Each top-level config directory also includes a local `README.md` with install and run commands.
+```bash
+agentlinters --env rust --env python
+agentlinters --list "rust,python"
+```
+
+The CLI copies config files only. It does not install packages for you. It prints the commands you need to run. You run them. This is intentional — the tool places files, you own the project.
+
+For Rust specifically, it merges `[lints.clippy]` into your existing `Cargo.toml` non-destructively and adds `syn` as a dev-dependency for the AST-based tests. Everything else is copy-and-go.
+
+## Clean code tests
+
+The linters catch the obvious stuff. The tests catch the sneaky stuff — the patterns that compile, pass, and still smell. Two checks run across most languages:
+
+- **Suspicious fallback** — a catch block that swallows the error and returns success. No rethrow, no log, just pretend it didn't happen.
+- **Unnecessary fallback** — `x ?? y` where `x` can never be null. Dead code dressed up as safety.
+
+Rust goes further: duplicated state literals, legacy terminology ("hack", "workaround"), manufactured success in `match` arms, wrapped-literal fallbacks, and a 400-line file cap. Boring code is the goal. These tests make boring code the path of least resistance.
+
+Test harnesses match the environment: `#[test]` with `syn` for Rust, `node:test` with `@babel/parser` for JS/TS, `pytest` with `ast` for Python, `minitest` with `parser` for Ruby, `phpunit` with `nikic/php-parser` for PHP.
+
+## Agent integration
+
+After install, look in `docs/lints/{environment}/integration-prompt.md`. That's a prompt you can paste into your AI agent. It tells the agent what was installed, what to look for, and how to wire it into your project without making a mess. The CLI writes it for you.
 
 ## Philosophy
 
-These configs strive to enforce Clean Code principles at the linter level:
+Clean Code, enforced. Not as a wiki page someone might read. As rules the compiler and linter actually check.
 
-- **Small, focused functions** — strict limits on cyclomatic complexity, nesting depth, function length, and parameter count
-- **Meaningful names** — naming convention enforcement where tooling supports it
-- **No dead code** — unused variables, imports, unreachable paths, and commented-out code are errors
-- **One level of abstraction** — complexity gates that push toward extraction over nesting
-- **Explicit over clever** — strict equality, no implicit coercion, required braces, no magic
-- **Consistent structure** — enforced import ordering, blank lines around control flow, deterministic member ordering, deterministic formatting
-- **Boy Scout Rule** — auto-fixable where possible so every lint run leaves the code cleaner than it found it
-- **Safety** — deny-level rules for panics, unwraps, unsafe patterns, and debug leftovers
+- **Small, focused functions** — complexity gates that push you toward extraction, not deeper nesting
+- **No dead code** — unused imports, unreachable branches, commented-out cruft are errors, not warnings
+- **Explicit over clever** — strict equality, required braces, no implicit coercion, no magic
+- **Boy Scout Rule** — auto-fixable where the tool supports it, so every run leaves the code cleaner
+- **Safety** — panics, unwraps, unsafe patterns, debug leftovers get denied
+
+The price of admission is discipline. The reward is code you can actually read six months later.
