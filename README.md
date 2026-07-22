@@ -20,7 +20,7 @@ Nine of them. Each gets linter config, formatter config where applicable, and �
 | Vue | OXLint (vue) | Oxfmt | Inherits JS/TS tests |
 | Python | Ruff + Pylint | Ruff | Suspicious fallback, unnecessary fallback |
 | Ruby | RuboCop | RuboCop | Suspicious fallback, unnecessary fallback |
-| Rust | Clippy | rustfmt | Duplicated state, legacy terms, manufactured success, wrapped fallback, file too long |
+| Rust | Clippy | rustfmt | Duplicated state, legacy terms, manufactured success, wrapped fallback, vague naming, file too long |
 | PHP | PHPStan | Pint | Suspicious fallback, unnecessary fallback |
 | Shell | ShellCheck | shfmt | — |
 
@@ -60,7 +60,7 @@ The linters catch the obvious stuff. The tests catch the sneaky stuff — the pa
 - **Suspicious fallback** — a catch block that swallows the error and returns success. No rethrow, no log, just pretend it didn't happen.
 - **Unnecessary fallback** — `x ?? y` where `x` can never be null. Dead code dressed up as safety.
 
-Rust goes further: duplicated state literals, legacy terminology ("hack", "workaround"), manufactured success in `match` arms, wrapped-literal fallbacks, and a 400-line file cap. Boring code is the goal. These tests make boring code the path of least resistance.
+Rust goes further: duplicated state literals, legacy terminology ("hack", "workaround"), manufactured success in `match` arms, wrapped-literal fallbacks, vague naming, and a 400-line file cap. Boring code is the goal. These tests make boring code the path of least resistance.
 
 Test harnesses match the environment: `#[test]` with `syn` for Rust, `node:test` with `@babel/parser` for JS/TS, `pytest` with `ast` for Python, `minitest` with `parser` for Ruby, `phpunit` with `nikic/php-parser` for PHP.
 

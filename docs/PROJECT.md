@@ -64,7 +64,7 @@ The Rust installer (`install/rust.rs`) skips generic copy of `Cargo.toml`, inste
 | vue | OXLint (vue config) | Oxfmt | — (inherits JS/TS tests) |
 | python | Ruff + Pylint | Ruff | 5 (suspicious fallback, unnecessary fallback, duplicated state, legacy terms, file too long) |
 | ruby | RuboCop | RuboCop | 5 (suspicious fallback, unnecessary fallback, duplicated state, legacy terms, file too long) |
-| rust | Clippy | rustfmt | 5 (duplicated state, legacy terms, manufactured success, literal wrapped fallback, file too long) |
+| rust | Clippy | rustfmt | 6 (duplicated state, legacy terms, manufactured success, literal wrapped fallback, vague naming, file too long) |
 | php | PHPStan | Pint | 5 (suspicious fallback, unnecessary fallback, duplicated state, legacy terms, file too long) |
 | shell | ShellCheck | shfmt | 0 |
 
@@ -78,7 +78,7 @@ Cross-language checks for anti-patterns:
 - **Duplicated state**: string literals that look like paths, env vars, or config keys repeated across multiple files
 - **Legacy terms**: code containing "legacy", "temporary", "hack", "workaround", "backcompat", or "deprecated"
 - **File length**: source files must stay at or below 400 lines
-- **Rust-only**: manufactured success (match arms), literal wrapped fallback (Some/Ok unwrap_or patterns)
+- **Rust-only**: manufactured success (match arms), literal wrapped fallback (Some/Ok unwrap_or patterns), vague naming
 
 Test frameworks vary by environment:
 - Rust: `#[test]` with `syn` AST visitor (dev-dep added automatically)
