@@ -36,7 +36,7 @@ final class FileTooLongTest extends TestCase
                         continue;
                     }
 
-                    $files[] = [$realPath, $file->getPathname()];
+                    $files[$file->getPathname()] = [$realPath, $file->getPathname()];
                 }
             }
         }
@@ -44,7 +44,10 @@ final class FileTooLongTest extends TestCase
         return $files;
     }
 
-    /** @dataProvider sourceFileProvider */
+    /**
+     * @dataProvider sourceFileProvider
+     */
+    #[PHPUnit\Framework\Attributes\DataProvider('sourceFileProvider')]
     public function test_file_too_long(string $realPath, string $label): void
     {
         $code = file_get_contents($realPath);
