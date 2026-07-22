@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__.'/../../vendor/autoload.php';
 
 final class FileTooLongTest extends TestCase
 {
@@ -18,15 +18,15 @@ final class FileTooLongTest extends TestCase
         $srcDirs = ['src', 'app'];
         $files = [];
         foreach ($srcDirs as $dir) {
-            $path = $projectRoot . '/' . $dir;
-            if (!is_dir($path)) {
+            $path = $projectRoot.'/'.$dir;
+            if (! is_dir($path)) {
                 continue;
             }
             $iterator = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS)
             );
             foreach ($iterator as $file) {
-                if (!$file instanceof SplFileInfo) {
+                if (! $file instanceof SplFileInfo) {
                     continue;
                 }
 
@@ -40,15 +40,17 @@ final class FileTooLongTest extends TestCase
                 }
             }
         }
+
         return $files;
     }
 
     /** @dataProvider sourceFileProvider */
-    public function testFileTooLong(string $realPath, string $label): void
+    public function test_file_too_long(string $realPath, string $label): void
     {
         $code = file_get_contents($realPath);
         if ($code === false) {
             $this->markTestSkipped("Cannot read $label");
+
             return;
         }
 
@@ -65,7 +67,7 @@ final class FileTooLongTest extends TestCase
         $this->assertLessThanOrEqual(
             self::MAX_LINES,
             $lineCount,
-            "$rel: $lineCount lines (max " . self::MAX_LINES . ')'
+            "$rel: $lineCount lines (max ".self::MAX_LINES.')'
         );
     }
 }

@@ -10,7 +10,7 @@ use PhpParser\NodeVisitorAbstract;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__.'/../../vendor/autoload.php';
 
 final class NoProvablyUnnecessaryFallbackTest extends TestCase
 {
@@ -22,15 +22,15 @@ final class NoProvablyUnnecessaryFallbackTest extends TestCase
         $srcDirs = ['src', 'app'];
         $files = [];
         foreach ($srcDirs as $dir) {
-            $path = $projectRoot . '/' . $dir;
-            if (!is_dir($path)) {
+            $path = $projectRoot.'/'.$dir;
+            if (! is_dir($path)) {
                 continue;
             }
             $iterator = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS)
             );
             foreach ($iterator as $file) {
-                if (!$file instanceof SplFileInfo) {
+                if (! $file instanceof SplFileInfo) {
                     continue;
                 }
 
@@ -44,6 +44,7 @@ final class NoProvablyUnnecessaryFallbackTest extends TestCase
                 }
             }
         }
+
         return $files;
     }
 
@@ -60,11 +61,12 @@ final class NoProvablyUnnecessaryFallbackTest extends TestCase
     }
 
     /** @dataProvider sourceFileProvider */
-    public function testNoProvablyUnnecessaryFallback(string $realPath, string $label): void
+    public function test_no_provably_unnecessary_fallback(string $realPath, string $label): void
     {
         $code = file_get_contents($realPath);
         if ($code === false) {
             $this->markTestSkipped("Cannot read $label");
+
             return;
         }
 
@@ -72,16 +74,18 @@ final class NoProvablyUnnecessaryFallbackTest extends TestCase
         $stmts = $parser->parse($code);
         if ($stmts === null) {
             $this->markTestSkipped("Cannot parse $label");
+
             return;
         }
 
         $violations = [];
-        $traverser = new NodeTraverser();
+        $traverser = new NodeTraverser;
         $isDefinitelyNonNullish = static fn (Expr $node): bool => self::isDefinitelyNonNullish($node);
-        $traverser->addVisitor(new class($violations, $isDefinitelyNonNullish) extends NodeVisitorAbstract {
+        $traverser->addVisitor(new class($violations, $isDefinitelyNonNullish) extends NodeVisitorAbstract
+        {
             public function __construct(
                 private array &$violations,
-                private readonly \Closure $isDefinitelyNonNullish,
+                private readonly Closure $isDefinitelyNonNullish,
             ) {}
 
             public function enterNode(Node $node): void
@@ -94,6 +98,6 @@ final class NoProvablyUnnecessaryFallbackTest extends TestCase
         });
         $traverser->traverse($stmts);
 
-        $this->assertEmpty($violations, "Unnecessary fallback(s) in $label:\n" . implode("\n", $violations));
+        $this->assertEmpty($violations, "Unnecessary fallback(s) in $label:\n".implode("\n", $violations));
     }
 }

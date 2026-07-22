@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__.'/../../vendor/autoload.php';
 
 final class NoLegacyTermsTest extends TestCase
 {
@@ -18,15 +18,15 @@ final class NoLegacyTermsTest extends TestCase
         $srcDirs = ['src', 'app'];
         $files = [];
         foreach ($srcDirs as $dir) {
-            $path = $projectRoot . '/' . $dir;
-            if (!is_dir($path)) {
+            $path = $projectRoot.'/'.$dir;
+            if (! is_dir($path)) {
                 continue;
             }
             $iterator = new RecursiveIteratorIterator(
                 new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS)
             );
             foreach ($iterator as $file) {
-                if (!$file instanceof SplFileInfo) {
+                if (! $file instanceof SplFileInfo) {
                     continue;
                 }
 
@@ -40,15 +40,17 @@ final class NoLegacyTermsTest extends TestCase
                 }
             }
         }
+
         return $files;
     }
 
     /** @dataProvider sourceFileProvider */
-    public function testNoLegacyTerms(string $realPath, string $label): void
+    public function test_no_legacy_terms(string $realPath, string $label): void
     {
         $code = file_get_contents($realPath);
         if ($code === false) {
             $this->markTestSkipped("Cannot read $label");
+
             return;
         }
 
@@ -64,7 +66,9 @@ final class NoLegacyTermsTest extends TestCase
                     $found[] = $term;
                 }
             }
-            if ($found === []) continue;
+            if ($found === []) {
+                continue;
+            }
 
             $violations[] = sprintf(
                 '  %s:%d: %s [%s]',
@@ -75,6 +79,6 @@ final class NoLegacyTermsTest extends TestCase
             );
         }
 
-        $this->assertEmpty($violations, "Legacy-language terms found:\n" . implode("\n", $violations));
+        $this->assertEmpty($violations, "Legacy-language terms found:\n".implode("\n", $violations));
     }
 }
